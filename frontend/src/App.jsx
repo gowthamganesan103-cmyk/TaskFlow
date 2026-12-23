@@ -573,6 +573,7 @@ function App() {
                 <div className="relative">
                   <input
                     autoFocus
+                    aria-label="Search tasks by name or subject"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search tasks..."
@@ -784,7 +785,7 @@ function App() {
                               ? 'border-emerald-500 bg-emerald-500 text-white'
                               : 'border-gray-300 hover:border-indigo-500'
                           }`}
-                          aria-label={isCompleted ? 'Reopen task' : 'Complete task'}
+                          aria-label={`${isCompleted ? 'Reopen' : 'Complete'} ${task.title}`}
                         >
                           {isCompleted && <CheckCircle2 size={14} />}
                         </button>
