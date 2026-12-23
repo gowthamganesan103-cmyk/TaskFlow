@@ -11,6 +11,7 @@ import {
   ListTodo,
   RotateCcw,
   Pencil,
+  Download,
 } from 'lucide-react'
 import Sidebar from './components/layout/Sidebar'
 import TaskCalendar from './components/calendar/TaskCalendar'
@@ -216,6 +217,55 @@ function App() {
     return ['Pending', 'In Progress', 'Completed'].includes(status)
       ? status
       : 'Pending'
+  }
+
+  // Export all tasks to a CSV file.
+  const exportTasksToCSV = () => {
+    if (taskList.length === 0) {
+      window.alert('No tasks available to export.')
+      return
+    }
+
+    const headers = [
+      'Task ID',
+      'Title',
+      'Subject',
+      'Status',
+      'Priority',
+      'Category',
+      'Due Date',
+    ]
+
+    const rows = taskList.map((task) => [
+      task.id,
+      task.title,
+      task.subject,
+      getTaskStatus(task.id),
+      task.priority,
+      task.category || 'General',
+      task.due,
+    ])
+
+    const escapeCSV = (value) =>
+      `"${String(value ?? '').replace(/"/g, '""')}"`
+
+    const csvContent = [
+      headers.map(escapeCSV).join(','),
+      ...rows.map((row) => row.map(escapeCSV).join(',')),
+    ].join('\n')
+
+    const blob = new Blob(['\uFEFF' + csvContent], {
+      type: 'text/csv;charset=utf-8;',
+    })
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'taskflow-tasks.csv'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   useEffect(() => {
@@ -686,6 +736,15 @@ function App() {
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={exportTasksToCSV}
+                className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+              >
+                <Download size={18} />
+                <span>Export CSV</span>
+              </button>
 
               <button
                 onClick={() => {
