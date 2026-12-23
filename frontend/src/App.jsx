@@ -14,30 +14,12 @@ import {
 } from 'lucide-react'
 import Sidebar from './components/layout/Sidebar'
 import { stats, tasks as initialTasks, priorityStyles } from './data/dashboardData'
+import { getDueDateValue, sortTasks } from './utils/taskSorting'
 
 const statusStyles = {
   Pending: 'border-gray-200 bg-gray-100 text-gray-600',
   'In Progress': 'border-amber-200 bg-amber-50 text-amber-700',
   Completed: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-}
-
-const getDueDateValue = (due) => {
-  if (!due) return Number.MAX_SAFE_INTEGER
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(due)) {
-    const [year, month, day] = due.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  const parsed = new Date(due)
-  if (!Number.isNaN(parsed.getTime())) return parsed.getTime()
-
-  const currentYear = new Date().getFullYear()
-  const parsedWithYear = new Date(`${due}, ${currentYear}`)
-
-  return Number.isNaN(parsedWithYear.getTime())
-    ? Number.MAX_SAFE_INTEGER
-    : parsedWithYear.getTime()
 }
 
 const toIsoDate = (date) => {
@@ -432,6 +414,7 @@ function App() {
       id: taskId,
       due: newTask.due,
       category: newTask.category,
+      createdAt: new Date().toISOString(),
     }
 
     setTaskList((prev) => [taskToAdd, ...prev])
@@ -502,26 +485,7 @@ function App() {
     )
   })
 
-  const sortedTasks = [...filteredTasks].sort((a, b) => {
-    if (sortBy === 'priority') {
-      const priorityOrder = { High: 1, Medium: 2, Low: 3 }
-      return (priorityOrder[a.priority] || 4) - (priorityOrder[b.priority] || 4)
-    }
-
-    if (sortBy === 'due') {
-      return getDueDateValue(a.due) - getDueDateValue(b.due)
-    }
-
-    if (sortBy === 'newest') {
-      const getTaskTimestamp = (task) => {
-        const idNumber = Number(task.id.replace('task-', ''))
-        return Number.isNaN(idNumber) ? 0 : idNumber
-      }
-      return getTaskTimestamp(b) - getTaskTimestamp(a)
-    }
-
-    return 0
-  })
+  const sortedTasks = sortTasks(filteredTasks, sortBy)
 
   const filterCounts = {
     All: totalCount,
