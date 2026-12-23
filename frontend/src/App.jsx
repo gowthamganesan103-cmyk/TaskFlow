@@ -13,6 +13,8 @@ import {
   Pencil,
 } from 'lucide-react'
 import Sidebar from './components/layout/Sidebar'
+import TaskCalendar from './components/calendar/TaskCalendar'
+import ActivityHistory from './components/activity/ActivityHistory'
 import { stats, tasks as initialTasks, priorityStyles } from './data/dashboardData'
 
 const statusStyles = {
@@ -110,6 +112,53 @@ const categoryStyles = {
 }
 
 const taskCategories = ['General', 'Study', 'Work', 'Personal']
+const activityTypeValues = [
+  'created',
+  'edited',
+  'status',
+  'priority',
+  'category',
+  'deleted',
+]
+
+const createActivityId = () =>
+  `activity-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
+
+const normalizeActivityHistory = (storedActivities) => {
+  if (!Array.isArray(storedActivities)) return []
+
+  const seenIds = new Set()
+  return storedActivities.flatMap((activity) => {
+    if (
+      !activity ||
+      typeof activity !== 'object' ||
+      typeof activity.taskId !== 'string' ||
+      typeof activity.taskTitle !== 'string' ||
+      !activityTypeValues.includes(activity.type) ||
+      typeof activity.description !== 'string' ||
+      typeof activity.timestamp !== 'string' ||
+      Number.isNaN(Date.parse(activity.timestamp))
+    ) {
+      return []
+    }
+
+    const id =
+      typeof activity.id === 'string' && activity.id
+        ? activity.id
+        : createActivityId()
+    if (seenIds.has(id)) return []
+    seenIds.add(id)
+
+    return [{
+      id,
+      taskId: activity.taskId,
+      taskTitle: activity.taskTitle,
+      type: activity.type,
+      description: activity.description,
+      timestamp: new Date(activity.timestamp).toISOString(),
+    }]
+  })
+}
 
 const formatDueDate = (date) => {
   if (!date) return ''
@@ -187,6 +236,16 @@ function App() {
     }
     return {}
   })
+  const [activityHistory, setActivityHistory] = useState(() => {
+    try {
+      const savedActivities = window.localStorage.getItem('taskflow.activity')
+      return savedActivities
+        ? normalizeActivityHistory(JSON.parse(savedActivities))
+        : []
+    } catch {
+      return []
+    }
+  })
   const [searchTerm, setSearchTerm] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -196,6 +255,7 @@ function App() {
   const [priorityFilter, setPriorityFilter] = useState('All')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [sortBy, setSortBy] = useState('default')
+  const [selectedTaskIds, setSelectedTaskIds] = useState([])
   const submitLock = useRef(false)
 
   const [newTask, setNewTask] = useState({
@@ -216,6 +276,19 @@ function App() {
       : 'Pending'
   }
 
+  const recordActivity = (task, type, description) => {
+    const activity = {
+      id: createActivityId(),
+      taskId: task.id,
+      taskTitle: task.title,
+      type,
+      description,
+      timestamp: new Date().toISOString(),
+    }
+
+    setActivityHistory((previous) => [activity, ...previous])
+  }
+
   useEffect(() => {
     try {
       window.localStorage.setItem('taskflow.tasks', JSON.stringify(taskList))
@@ -224,6 +297,17 @@ function App() {
       // The app remains usable when storage is blocked or unavailable.
     }
   }, [taskList, taskStatuses])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'taskflow.activity',
+        JSON.stringify(activityHistory),
+      )
+    } catch {
+      // Activity tracking remains available for the current session.
+    }
+  }, [activityHistory])
 
   useEffect(() => {
     if (!showAddTask) return undefined
@@ -292,7 +376,18 @@ function App() {
 
   const updateTaskStatus = (taskId, status) => {
     if (!['Pending', 'In Progress', 'Completed'].includes(status)) return
+    const task = taskList.find((item) => item.id === taskId)
+    if (!task) return
+
+    const previousStatus = getTaskStatus(taskId)
+    if (previousStatus === status) return
+
     setTaskStatuses((prev) => ({ ...prev, [taskId]: status }))
+    recordActivity(
+      task,
+      'status',
+      `Changed status from ${previousStatus} to ${status}.`,
+    )
   }
 
   const toggleTask = (taskId) => {
@@ -307,12 +402,71 @@ function App() {
     const confirmed = window.confirm('Are you sure you want to delete this task?')
     if (!confirmed) return
 
+    const task = taskList.find((item) => item.id === taskId)
+    if (!task) return
+
+    recordActivity(task, 'deleted', 'Deleted task.')
     setTaskList((prev) => prev.filter((task) => task.id !== taskId))
     setTaskStatuses((prev) => {
       const updated = { ...prev }
       delete updated[taskId]
       return updated
     })
+    setSelectedTaskIds((prev) => prev.filter((id) => id !== taskId))
+  }
+
+  // Toggle selection for an individual task.
+  const toggleTaskSelection = (taskId) => {
+    setSelectedTaskIds((prev) =>
+      prev.includes(taskId)
+        ? prev.filter((id) => id !== taskId)
+        : [...prev, taskId],
+    )
+  }
+
+  // Select or clear all tasks currently shown by the filters.
+  const toggleSelectAllTasks = () => {
+    const visibleTaskIds = sortedTasks.map((task) => task.id)
+    const allVisibleSelected =
+      visibleTaskIds.length > 0 &&
+      visibleTaskIds.every((id) => selectedTaskIds.includes(id))
+
+    setSelectedTaskIds((prev) =>
+      allVisibleSelected
+        ? prev.filter((id) => !visibleTaskIds.includes(id))
+        : [...new Set([...prev, ...visibleTaskIds])],
+    )
+  }
+
+  // Mark every selected task as completed.
+  const completeSelectedTasks = () => {
+    if (selectedTaskIds.length === 0) return
+    setTaskStatuses((prev) => {
+      const updated = { ...prev }
+      selectedTaskIds.forEach((id) => {
+        updated[id] = 'Completed'
+      })
+      return updated
+    })
+    setSelectedTaskIds([])
+  }
+
+  // Delete all selected tasks after confirmation.
+  const deleteSelectedTasks = () => {
+    if (selectedTaskIds.length === 0) return
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${selectedTaskIds.length} selected task(s)?`,
+    )
+    if (!confirmed) return
+
+    const selectedIds = new Set(selectedTaskIds)
+    setTaskList((prev) => prev.filter((task) => !selectedIds.has(task.id)))
+    setTaskStatuses((prev) => {
+      const updated = { ...prev }
+      selectedIds.forEach((id) => delete updated[id])
+      return updated
+    })
+    setSelectedTaskIds([])
   }
 
   const getPriorityBadge = (priority) => {
@@ -436,6 +590,7 @@ function App() {
 
     setTaskList((prev) => [taskToAdd, ...prev])
     setTaskStatuses((prev) => ({ ...prev, [taskId]: 'Pending' }))
+    recordActivity(taskToAdd, 'created', 'Created task.')
     closeTaskModal()
   }
 
@@ -453,6 +608,49 @@ function App() {
       due: newTask.due,
       priority: newTask.priority,
       category: newTask.category,
+    }
+
+    const detailChanges = []
+    if (editingTask.title !== updatedTask.title) {
+      detailChanges.push(
+        `renamed task from "${editingTask.title}" to "${updatedTask.title}"`,
+      )
+    }
+    if (editingTask.subject !== updatedTask.subject) {
+      detailChanges.push(
+        `changed subject from "${editingTask.subject}" to "${updatedTask.subject}"`,
+      )
+    }
+    if (editingTask.due !== updatedTask.due) {
+      detailChanges.push(
+        `changed due date from ${formatDueDate(editingTask.due) || 'none'} to ${formatDueDate(updatedTask.due)}`,
+      )
+    }
+
+    const previousPriority = editingTask.priority || 'Medium'
+    if (previousPriority !== updatedTask.priority) {
+      recordActivity(
+        updatedTask,
+        'priority',
+        `Changed priority from ${previousPriority} to ${updatedTask.priority}.`,
+      )
+    }
+
+    const previousCategory = editingTask.category || 'General'
+    if (previousCategory !== updatedTask.category) {
+      recordActivity(
+        updatedTask,
+        'category',
+        `Changed category from ${previousCategory} to ${updatedTask.category}.`,
+      )
+    }
+
+    if (detailChanges.length > 0) {
+      recordActivity(
+        updatedTask,
+        'edited',
+        `Updated task details: ${detailChanges.join('; ')}.`,
+      )
     }
 
     setTaskList((prev) =>
@@ -548,6 +746,14 @@ function App() {
     setSearchOpen(false)
     setNotificationsOpen(false)
     setActivePage(page)
+  }
+
+  const openTaskFromActivity = (taskId) => {
+    const task = taskList.find((item) => item.id === taskId)
+    if (!task) return
+
+    handlePageChange('Overview')
+    handleEditTask(task)
   }
 
   return (
@@ -687,6 +893,20 @@ function App() {
             })}
           </section>
 
+          {activePage === 'Activity History' ? (
+            <ActivityHistory
+              activities={activityHistory}
+              tasks={taskList}
+              onOpenTask={openTaskFromActivity}
+            />
+          ) : activePage === 'Calendar' ? (
+            <TaskCalendar
+              tasks={taskList}
+              getTaskStatus={getTaskStatus}
+              onEditTask={handleEditTask}
+            />
+          ) : (
+            <>
           {/* Main Dashboard */}
           <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             {/* Task List */}
@@ -763,6 +983,54 @@ function App() {
                 </div>
               </div>
 
+              {/* Bulk Task Management */}
+              {sortedTasks.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={
+                        sortedTasks.length > 0 &&
+                        sortedTasks.every((task) => selectedTaskIds.includes(task.id))
+                      }
+                      onChange={toggleSelectAllTasks}
+                      aria-label="Select all visible tasks"
+                      className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    Select all visible ({sortedTasks.length})
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-gray-500">
+                      {selectedTaskIds.length} selected
+                    </span>
+                    <button
+                      type="button"
+                      onClick={completeSelectedTasks}
+                      disabled={selectedTaskIds.length === 0}
+                      className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Mark Completed
+                    </button>
+                    <button
+                      type="button"
+                      onClick={deleteSelectedTasks}
+                      disabled={selectedTaskIds.length === 0}
+                      className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Delete Selected
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTaskIds([])}
+                      disabled={selectedTaskIds.length === 0}
+                      className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Tasks or Empty State */}
               {sortedTasks.length > 0 ? (
                 <div className="space-y-3">
@@ -776,6 +1044,15 @@ function App() {
                         key={task.id}
                         className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 p-4 transition hover:bg-gray-50"
                       >
+                        {/* Select task for bulk actions */}
+                        <input
+                          type="checkbox"
+                          checked={selectedTaskIds.includes(task.id)}
+                          onChange={() => toggleTaskSelection(task.id)}
+                          aria-label={`Select ${task.title}`}
+                          className="h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+
                         {/* Completion */}
                         <button
                           onClick={() => toggleTask(task.id)}
@@ -1017,6 +1294,8 @@ function App() {
               </p>
             )}
           </section>
+            </>
+          )}
         </div>
       </main>
 
