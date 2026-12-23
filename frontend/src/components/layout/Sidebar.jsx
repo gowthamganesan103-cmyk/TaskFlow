@@ -136,6 +136,8 @@ function Sidebar({ activePage, setActivePage }) {
 
       {/* Mobile Sidebar Drawer */}
       <aside
+        aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
         className={`fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col border-r border-gray-200 bg-white shadow-xl transition-transform duration-300 ease-in-out md:hidden ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
