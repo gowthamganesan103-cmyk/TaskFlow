@@ -18,5 +18,6 @@ public record RegisterRequest(
         @Size(min = 6, max = 100, message = "Password must be at least 6 characters.")
         String password,
 
+        @Size(max = 60, message = "Account type must not exceed 60 characters.")
         String accountType
 ) {}
