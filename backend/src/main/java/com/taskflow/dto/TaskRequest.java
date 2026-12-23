@@ -28,4 +28,13 @@ public record TaskRequest(
         Category category,
 
         TaskStatus status
-) {}
+) {
+    public TaskRequest {
+        if (title != null) {
+            title = title.trim();
+        }
+        if (subject != null) {
+            subject = subject.trim();
+        }
+    }
+}
