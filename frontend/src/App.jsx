@@ -196,6 +196,7 @@ function App() {
   const [priorityFilter, setPriorityFilter] = useState('All')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [sortBy, setSortBy] = useState('default')
+  const [storageWarning, setStorageWarning] = useState(false)
   const submitLock = useRef(false)
 
   const [newTask, setNewTask] = useState({
@@ -217,12 +218,16 @@ function App() {
   }
 
   useEffect(() => {
+    let warningUpdate
     try {
       window.localStorage.setItem('taskflow.tasks', JSON.stringify(taskList))
       window.localStorage.setItem('taskflow.statuses', JSON.stringify(taskStatuses))
+      warningUpdate = window.setTimeout(() => setStorageWarning(false), 0)
     } catch {
-      // The app remains usable when storage is blocked or unavailable.
+      warningUpdate = window.setTimeout(() => setStorageWarning(true), 0)
     }
+
+    return () => window.clearTimeout(warningUpdate)
   }, [taskList, taskStatuses])
 
   useEffect(() => {
@@ -556,6 +561,15 @@ function App() {
 
       <main className="min-h-screen px-5 py-8 md:ml-64 md:px-10">
         <div className="mx-auto max-w-7xl">
+          {storageWarning && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            >
+              Changes may not be saved because browser storage is unavailable.
+            </div>
+          )}
+
           {/* Header */}
           <header className="mb-8 flex flex-wrap items-center justify-between gap-4 pl-12 md:pl-0">
             <div>
