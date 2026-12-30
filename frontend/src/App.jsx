@@ -182,6 +182,8 @@ function App() {
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [sortBy, setSortBy] = useState('default')
   const submitLock = useRef(false)
+  const taskDialogRef = useRef(null)
+  const modalTriggerRef = useRef(null)
 
   const [newTask, setNewTask] = useState({
     title: '',
@@ -213,6 +215,8 @@ function App() {
   useEffect(() => {
     if (!showAddTask) return undefined
 
+    const dialog = taskDialogRef.current
+    const trigger = modalTriggerRef.current
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setShowAddTask(false)
@@ -226,6 +230,29 @@ function App() {
           category: 'General',
         })
         submitLock.current = false
+        return
+      }
+
+      if (event.key !== 'Tab') return
+
+      const focusableElements = dialog?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusableElements?.length) return
+
+      const firstElement = focusableElements[0]
+      const lastElement = focusableElements[focusableElements.length - 1]
+
+      if (!dialog?.contains(document.activeElement)) {
+        event.preventDefault()
+        const targetElement = event.shiftKey ? lastElement : firstElement
+        targetElement.focus()
+      } else if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault()
+        lastElement.focus()
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault()
+        firstElement.focus()
       }
     }
 
@@ -236,6 +263,7 @@ function App() {
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleKeyDown)
+      trigger?.focus()
     }
   }, [showAddTask])
 
@@ -360,6 +388,7 @@ function App() {
 
   // Edit an existing task
   const handleEditTask = (task) => {
+    modalTriggerRef.current = document.activeElement
     setEditingTask(task)
     setFormErrors({})
     setNewTask({
@@ -605,6 +634,7 @@ function App() {
 
               <button
                 onClick={() => {
+                  modalTriggerRef.current = document.activeElement
                   setEditingTask(null)
                   setFormErrors({})
                   setNewTask({
@@ -1002,6 +1032,7 @@ function App() {
           }}
         >
           <div
+            ref={taskDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="task-modal-title"
