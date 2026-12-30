@@ -93,6 +93,8 @@ const categoryStyles = {
 }
 
 const taskCategories = ['General', 'Study', 'Work', 'Personal']
+const maxTitleLength = 200
+const maxSubjectLength = 150
 
 const formatDueDate = (date) => {
   if (!date) return ''
@@ -317,10 +319,14 @@ function App() {
       errors.title = 'Task name is required.'
     } else if (newTask.title.trim().length < 3) {
       errors.title = 'Task name must be at least 3 characters.'
+    } else if (newTask.title.trim().length > maxTitleLength) {
+      errors.title = `Task name must not exceed ${maxTitleLength} characters.`
     }
 
     if (!newTask.subject.trim()) {
       errors.subject = 'Subject is required.'
+    } else if (newTask.subject.trim().length > maxSubjectLength) {
+      errors.subject = `Subject must not exceed ${maxSubjectLength} characters.`
     }
 
     if (!newTask.due) {
@@ -1031,6 +1037,7 @@ function App() {
                 <input
                   id="task-title"
                   autoFocus
+                  maxLength={maxTitleLength}
                   value={newTask.title}
                   onChange={(e) => handleFieldChange('title', e.target.value)}
                   placeholder="e.g. Finish assignment"
@@ -1054,6 +1061,7 @@ function App() {
                 </label>
                 <input
                   id="task-subject"
+                  maxLength={maxSubjectLength}
                   value={newTask.subject}
                   onChange={(e) => handleFieldChange('subject', e.target.value)}
                   placeholder="e.g. Computer Science"
