@@ -15,6 +15,7 @@ import {
 import Sidebar from './components/layout/Sidebar'
 import { stats, tasks as initialTasks, priorityStyles } from './data/dashboardData'
 import { getDueDateValue, sortTasks } from './utils/taskSorting'
+import { hasDuplicateTask } from './utils/taskValidation'
 
 const statusStyles = {
   Pending: 'border-gray-200 bg-gray-100 text-gray-600',
@@ -387,12 +388,7 @@ function App() {
     if (submitLock.current) return
     submitLock.current = true
 
-    const duplicate = taskList.some(
-      (task) =>
-        task.title.toLowerCase() === newTask.title.trim().toLowerCase() &&
-        task.subject.toLowerCase() === newTask.subject.trim().toLowerCase() &&
-        normalizeSeedDueDate(task.due) === newTask.due,
-    )
+    const duplicate = hasDuplicateTask(taskList, newTask)
 
     if (duplicate) {
       submitLock.current = false
@@ -428,6 +424,12 @@ function App() {
     if (!validateTaskForm() || !editingTask) return
     if (submitLock.current) return
     submitLock.current = true
+
+    if (hasDuplicateTask(taskList, newTask, editingTask.id)) {
+      submitLock.current = false
+      setFormErrors({ title: 'A matching task already exists.' })
+      return
+    }
 
     const updatedTask = {
       ...editingTask,
