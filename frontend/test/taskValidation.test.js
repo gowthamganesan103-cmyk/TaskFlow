@@ -47,3 +47,21 @@ test('allows tasks that differ by subject or due date', () => {
     false,
   )
 })
+
+test('detects duplicates when existing task fields contain surrounding whitespace', () => {
+  const untrimmedTask = {
+    id: 'task-untrimmed',
+    title: '  Read chapter 4  ',
+    subject: '  Biology  ',
+    due: '2026-12-30',
+  }
+
+  assert.equal(
+    hasDuplicateTask([untrimmedTask], {
+      title: 'read chapter 4',
+      subject: 'biology',
+      due: '2026-12-30',
+    }),
+    true,
+  )
+})

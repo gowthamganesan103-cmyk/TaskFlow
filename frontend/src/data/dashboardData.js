@@ -20,7 +20,7 @@ export const stats = [
   {
     title: 'Upcoming',
     value: '4',
-    subtitle: 'Due this week',
+    subtitle: 'Future deadlines',
     color: 'bg-sky-50 text-sky-600',
   },
 ]

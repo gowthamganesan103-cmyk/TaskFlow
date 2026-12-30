@@ -19,7 +19,7 @@ Configure database credentials via environment variables or edit `src/main/resou
 - `DB_NAME` (default: `taskflow_db`)
 - `DB_USERNAME` (default: `root`)
 - `DB_PASSWORD` (default: `root`)
-- `JWT_SECRET` (32+ char secret key)
+- `JWT_SECRET` (required; provide a unique secret of at least 32 bytes)
 - `CORS_ALLOWED_ORIGINS` (default: `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000`)
 
 ## 3. Running Backend & Frontend
