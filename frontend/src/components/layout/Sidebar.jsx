@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   LayoutDashboard,
   CheckSquare,
@@ -21,16 +21,53 @@ const navigation = [
 
 function Sidebar({ activePage, setActivePage }) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const menuButtonRef = useRef(null)
+  const drawerRef = useRef(null)
 
   useEffect(() => {
     if (!mobileOpen) return undefined
 
+    const menuButton = menuButtonRef.current
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setMobileOpen(false)
+      if (event.key === 'Escape') {
+        setMobileOpen(false)
+        return
+      }
+
+      if (event.key !== 'Tab') return
+
+      const focusableElements = drawerRef.current?.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusableElements?.length) return
+
+      const firstElement = focusableElements[0]
+      const lastElement = focusableElements[focusableElements.length - 1]
+      const drawer = drawerRef.current
+
+      if (!drawer?.contains(document.activeElement)) {
+        event.preventDefault()
+        const targetElement = event.shiftKey ? lastElement : firstElement
+        targetElement.focus()
+        return
+      }
+
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault()
+        lastElement.focus()
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault()
+        firstElement.focus()
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    drawerRef.current?.querySelector('button')?.focus()
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      menuButton?.focus()
+    }
   }, [mobileOpen])
 
   const handleNavigation = (page) => {
@@ -115,6 +152,7 @@ function Sidebar({ activePage, setActivePage }) {
     <>
       {/* Mobile Menu Button */}
       <button
+        ref={menuButtonRef}
         type="button"
         onClick={() => setMobileOpen(true)}
         aria-label="Open navigation menu"
@@ -136,6 +174,7 @@ function Sidebar({ activePage, setActivePage }) {
 
       {/* Mobile Sidebar Drawer */}
       <aside
+        ref={drawerRef}
         aria-hidden={!mobileOpen}
         inert={!mobileOpen}
         className={`fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col border-r border-gray-200 bg-white shadow-xl transition-transform duration-300 ease-in-out md:hidden ${
